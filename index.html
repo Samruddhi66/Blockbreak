@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+<title>Blockbreak — Colour Block Puzzle</title>
+<meta name="description" content="Blockbreak: a colourful block puzzle with 10,000 levels, endless mode, coins and boosters." />
+<meta name="theme-color" content="#180f2e" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="apple-mobile-web-app-title" content="Blockbreak" />
+<link rel="manifest" href="manifest.json" />
+<link rel="icon" type="image/svg+xml" href="assets/logo.svg" />
+<link rel="apple-touch-icon" href="assets/logo.svg" />
+<link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+<div class="bg-glow bg-glow-a"></div>
+<div class="bg-glow bg-glow-b"></div>
+
+<div id="app">
+
+  <!-- ================= HOME ================= -->
+  <section id="screen-home" class="screen active">
+    <div class="home-wrap">
+      <img class="logo" src="assets/logo.svg" alt="Blockbreak logo" />
+      <h1 class="logo-text">Block<span>break</span></h1>
+      <p class="tagline">Tap blocks. Clear lines. Break every level.</p>
+
+      <div class="stat-strip">
+        <div class="stat"><span class="stat-label">High score</span><strong id="home-best">0</strong></div>
+        <div class="stat"><span class="stat-label">Level</span><strong id="home-level">1</strong></div>
+        <div class="stat"><span class="stat-label">Coins</span><strong id="home-coins">0</strong></div>
+      </div>
+
+      <div class="menu">
+        <button id="btn-continue" class="btn btn-play" hidden>
+          <span class="btn-main">Continue</span>
+          <span class="btn-sub" id="continue-sub">Level 1</span>
+        </button>
+        <button id="btn-play" class="btn btn-play">
+          <span class="btn-main">Play</span>
+          <span class="btn-sub" id="play-sub">Level 1</span>
+        </button>
+        <div class="menu-row">
+          <button id="btn-levels" class="btn btn-soft">🗺️ Levels</button>
+          <button id="btn-endless" class="btn btn-soft">♾️ Endless</button>
+        </div>
+        <button id="btn-shop" class="btn btn-shop">🛒 Booster Shop</button>
+      </div>
+
+      <div class="home-foot">
+        <button id="btn-install" class="link-btn" hidden>⬇️ Install app</button>
+        <button id="btn-check-update" class="link-btn">🔄 Check updates</button>
+        <span class="version-tag" id="version-tag">v1.0.0</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= GAME ================= -->
+  <section id="screen-game" class="screen">
+    <header class="game-top">
+      <button id="btn-game-back" class="icon-btn" aria-label="Back">✕</button>
+      <div class="game-title">
+        <span id="game-mode-label">Level 1</span>
+        <span id="game-target" class="game-target"></span>
+      </div>
+      <div class="coin-pill"><span>🪙</span> <strong id="game-coins">0</strong></div>
+    </header>
+
+    <div class="score-row">
+      <div class="score-box">
+        <span class="score-label">Score</span>
+        <strong id="game-score">0</strong>
+      </div>
+      <div class="score-box">
+        <span class="score-label">Best</span>
+        <strong id="game-best">0</strong>
+      </div>
+      <div class="score-box streak" id="streak-box">
+        <span class="score-label">Lines</span>
+        <strong id="game-streak">0</strong>
+      </div>
+    </div>
+
+    <div class="board-shell">
+      <div id="board" class="board" aria-label="Game board"></div>
+      <div id="combo-pop" class="combo-pop"></div>
+    </div>
+
+    <div id="tray" class="tray"></div>
+
+    <div id="boosters" class="boosters"></div>
+    <p class="hint-line" id="hint-line">Tap a block piece, then tap the board to place it.</p>
+  </section>
+
+  <!-- ================= LEVELS ================= -->
+  <section id="screen-levels" class="screen">
+    <header class="game-top">
+      <button id="btn-levels-back" class="icon-btn" aria-label="Back">←</button>
+      <div class="game-title"><span>Levels 1 – 10000</span><span class="game-target" id="levels-progress"></span></div>
+      <div class="coin-pill"><span>🪙</span> <strong id="levels-coins">0</strong></div>
+    </header>
+    <div class="level-tools">
+      <input id="level-jump" class="jump-input" type="number" min="1" max="10000" placeholder="Go to level" inputmode="numeric" />
+      <button id="btn-jump" class="btn btn-mini">Go</button>
+    </div>
+    <div id="level-grid" class="level-grid"></div>
+    <div class="pager">
+      <button id="btn-page-prev" class="btn btn-mini">‹ Prev</button>
+      <span id="page-label">1 – 100</span>
+      <button id="btn-page-next" class="btn btn-mini">Next ›</button>
+    </div>
+  </section>
+
+  <!-- ================= SHOP ================= -->
+  <section id="screen-shop" class="screen">
+    <header class="game-top">
+      <button id="btn-shop-back" class="icon-btn" aria-label="Back">←</button>
+      <div class="game-title"><span>Booster Shop</span><span class="game-target">Make levels easy</span></div>
+      <div class="coin-pill"><span>🪙</span> <strong id="shop-coins">0</strong></div>
+    </header>
+    <div id="shop-list" class="shop-list"></div>
+    <p class="shop-note">Coins are earned every game — finish a level, or play Endless and cash in your score.</p>
+  </section>
+
+</div>
+
+<div id="overlay" class="overlay" hidden>
+  <div class="overlay-card" id="overlay-card"></div>
+</div>
+
+<div id="toast" class="toast" hidden></div>
+
+<script src="game.js"></script>
+</body>
+</html>
