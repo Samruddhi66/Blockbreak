@@ -2,3 +2,7 @@
 server.log
 server.pid
 __pycache__/
+tools/
+android/build/
+android/blockbreak.keystore
+*.apk
