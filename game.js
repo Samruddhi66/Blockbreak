@@ -6,7 +6,7 @@
    and in-app updates (no uninstall / reinstall needed).
    ============================================================ */
 
-const APP_VERSION = '1.0.1';
+const APP_VERSION = '1.0.2';
 const SAVE_KEY = 'blockbreak.save.v1';
 const ROWS = 8, COLS = 8, TOTAL_LEVELS = 10000;
 const CELLS = ROWS * COLS;
@@ -334,7 +334,11 @@ function renderTray() {
         }
       }
       slot.appendChild(mini);
-      slot.addEventListener('click', () => selectPiece(i));
+      slot.addEventListener('pointerdown', (e) => beginDrag(i, e));
+      slot.addEventListener('click', () => {
+        if (Date.now() - lastDragAt < 400) return;
+        toast('Drag this block onto the board');
+      });
     } else {
       slot.disabled = true;
     }
@@ -444,7 +448,7 @@ function beginRun(nextRun) {
   save();
   showScreen('game');
   renderAll();
-  setHintLine('Tap a piece, then tap the board.');
+  setHintLine('Drag a piece onto the board.');
 }
 
 function startLevel(level) {
@@ -463,18 +467,137 @@ function resumeRun() {
 }
 
 /* ------------------------------------------------------------
-   Playing
+   Playing — drag and drop
    ------------------------------------------------------------ */
-function selectPiece(i) {
-  if (!run || !run.pieces[i]) return;
-  selected = selected === i ? -1 : i;
+let drag = null;
+let lastDragAt = 0;
+
+function beginDrag(pieceIndex, event) {
+  if (!run || pendingTool || drag) return;
+  const piece = run.pieces[pieceIndex];
+  if (!piece) return;
+
+  const source = event.currentTarget.querySelector('.piece-mini') || event.currentTarget;
+  const rect = source.getBoundingClientRect();
+  const fx = clamp((event.clientX - rect.left) / (rect.width || 1), 0, 0.9999);
+  const fy = clamp((event.clientY - rect.top) / (rect.height || 1), 0, 0.9999);
+  const grabC = Math.floor(fx * piece.w);
+  const grabR = Math.floor(fy * piece.h);
+
+  const base = cellEls[0].getBoundingClientRect();
+  const right = cellEls[1].getBoundingClientRect();
+  const below = cellEls[COLS].getBoundingClientRect();
+  const size = base.width;
+  const pitchX = right.left - base.left;
+  const pitchY = below.top - base.top;
+  if (!size || !pitchX || !pitchY) return;
+
+  drag = {
+    pointerId: event.pointerId,
+    index: pieceIndex,
+    piece,
+    grabR,
+    grabC,
+    pitchX,
+    pitchY,
+    target: null,
+    el: buildDragGhost(piece, size, pitchX - size, pitchY - size)
+  };
+
+  selected = pieceIndex;
   hintPiece = -1;
   hintCells = new Set();
   renderTray();
   renderBoard();
-  setHintLine(selected >= 0
-    ? 'Now tap the board to drop it.'
-    : 'Tap a piece, then tap the board.');
+  document.body.appendChild(drag.el);
+  moveDragGhost(event.clientX, event.clientY);
+  setHintLine('Drop it on the board.');
+
+  window.addEventListener('pointermove', onDragMove, { passive: false });
+  window.addEventListener('pointerup', onDragEnd);
+  window.addEventListener('pointercancel', onDragCancel);
+  event.preventDefault();
+}
+
+function buildDragGhost(piece, size, gapX, gapY) {
+  const el = document.createElement('div');
+  el.className = 'drag-ghost';
+  el.style.gridTemplateColumns = `repeat(${piece.w}, ${size}px)`;
+  el.style.gridTemplateRows = `repeat(${piece.h}, ${size}px)`;
+  el.style.columnGap = gapX + 'px';
+  el.style.rowGap = gapY + 'px';
+
+  const filled = new Set(piece.cells.map(([r, c]) => r + ',' + c));
+  for (let r = 0; r < piece.h; r++) {
+    for (let c = 0; c < piece.w; c++) {
+      const chip = document.createElement('i');
+      if (filled.has(r + ',' + c)) chip.style.setProperty('--c', piece.color);
+      else chip.className = 'blank';
+      el.appendChild(chip);
+    }
+  }
+  return el;
+}
+
+function moveDragGhost(x, y) {
+  if (!drag || !drag.el) return;
+  const left = x - (drag.grabC + 0.5) * drag.pitchX;
+  const top = y - (drag.grabR + 0.5) * drag.pitchY;
+  drag.el.style.transform = `translate(${left}px, ${top}px)`;
+  drag.el.classList.toggle('over-board', !!drag.target);
+}
+
+function onDragMove(event) {
+  if (!drag || event.pointerId !== drag.pointerId) return;
+  event.preventDefault();
+
+  const under = document.elementFromPoint(event.clientX, event.clientY);
+  const cell = under && under.closest ? under.closest('.cell') : null;
+
+  clearGhost();
+  drag.target = null;
+  if (cell && run) {
+    const r0 = parseInt(cell.dataset.r, 10) - drag.grabR;
+    const c0 = parseInt(cell.dataset.c, 10) - drag.grabC;
+    drag.target = { r: r0, c: c0 };
+    if (drag.piece && drag.index >= 0) showDragGhost(drag.piece, r0, c0);
+  }
+  moveDragGhost(event.clientX, event.clientY);
+}
+
+function onDragEnd(event) {
+  if (!drag || event.pointerId !== drag.pointerId) return;
+  const index = drag.index;
+  const target = drag.target;
+  const piece = run && run.pieces[index];
+  const fits = !!(target && piece && canPlace(run.grid, piece, target.r, target.c));
+
+  endDrag();
+
+  if (fits) placePiece(index, target.r, target.c);
+  else if (target) toast('That piece does not fit there');
+}
+
+function onDragCancel(event) {
+  if (!drag || (event && event.pointerId !== drag.pointerId)) return;
+  endDrag();
+}
+
+function endDrag() {
+  if (!drag) return;
+  if (drag.el) drag.el.remove();
+  drag = null;
+  selected = -1;
+  clearGhost();
+  window.removeEventListener('pointermove', onDragMove);
+  window.removeEventListener('pointerup', onDragEnd);
+  window.removeEventListener('pointercancel', onDragCancel);
+  lastDragAt = Date.now();
+  if (run) {
+    renderTray();
+    renderBoard();
+    setHintLine('Drag a piece onto the board.');
+  }
 }
 
 function pushHistory() {
@@ -532,11 +655,9 @@ function afterMove() {
   }
 }
 
-function tryPlace(r, c) {
+function placePiece(pieceIndex, r, c) {
   if (!run) return;
-  if (pendingTool) { applyTool(r, c); return; }
-  if (selected < 0) { toast('Pick a block piece first'); return; }
-  const piece = run.pieces[selected];
+  const piece = run.pieces[pieceIndex];
   if (!piece) return;
   if (!canPlace(run.grid, piece, r, c)) {
     const el = cellEls[index(r, c)];
@@ -552,7 +673,7 @@ function tryPlace(r, c) {
     run.grid[index(r + dr, c + dc)] = color;
     gained += 10;
   });
-  run.pieces[selected] = null;
+  run.pieces[pieceIndex] = null;
   selected = -1;
   hintPiece = -1;
   hintCells = new Set();
@@ -596,12 +717,13 @@ function useTool(id) {
     if (pendingTool === id) {
       pendingTool = null;
       boardEl.classList.remove('tool-active');
-      setHintLine('Tap a piece, then tap the board.');
+      setHintLine('Drag a piece onto the board.');
       renderBoosters();
       return;
     }
     pendingTool = id;
     selected = -1;
+    hintCells = new Set();
     boardEl.classList.add('tool-active');
     setHintLine(id === 'bomb' ? 'Tap the board to blast a 3×3 area.' : 'Tap a block to smash it.');
     renderBoosters();
@@ -695,7 +817,7 @@ function applyTool(r, c) {
   state.inv[tool] -= 1;
   pendingTool = null;
   boardEl.classList.remove('tool-active');
-  setHintLine('Tap a piece, then tap the board.');
+  setHintLine('Drag a piece onto the board.');
   renderAll();
   save();
   setTimeout(() => { flash = new Set(); renderBoard(); }, 420);
@@ -1000,18 +1122,11 @@ function wireUi() {
   $('btn-check-update').addEventListener('click', () => checkForUpdates(true));
 
   boardEl.addEventListener('click', (e) => {
+    if (!run || !pendingTool) return;
     const cell = e.target.closest('.cell');
     if (!cell) return;
-    tryPlace(parseInt(cell.dataset.r, 10), parseInt(cell.dataset.c, 10));
+    applyTool(parseInt(cell.dataset.r, 10), parseInt(cell.dataset.c, 10));
   });
-  boardEl.addEventListener('pointermove', (e) => {
-    if (e.pointerType === 'touch') return;
-    if (!run || selected < 0 || pendingTool) return;
-    const cell = e.target.closest('.cell');
-    if (!cell) return;
-    showGhost(parseInt(cell.dataset.r, 10), parseInt(cell.dataset.c, 10));
-  });
-  boardEl.addEventListener('pointerleave', clearGhost);
 
   $('overlay').addEventListener('click', (e) => {
     if (e.target === $('overlay')) return; // keep focus inside the popup
@@ -1033,18 +1148,19 @@ function wireUi() {
   });
 }
 
-function showGhost(r0, c0) {
+function showDragGhost(piece, r0, c0) {
   clearGhost();
-  if (!run || selected < 0) return;
-  const piece = run.pieces[selected];
-  if (!piece) return;
+  if (!run || !piece) return;
   const ok = canPlace(run.grid, piece, r0, c0);
   piece.cells.forEach(([dr, dc]) => {
     const r = r0 + dr, c = c0 + dc;
     if (r < 0 || r >= ROWS || c < 0 || c >= COLS) return;
     const el = cellEls[index(r, c)];
-    if (el.classList.contains('filled')) return;
-    el.classList.add(ok ? 'ghost-ok' : 'ghost-bad');
+    if (ok) {
+      if (!el.classList.contains('filled')) el.classList.add('ghost-ok');
+    } else {
+      el.classList.add('ghost-bad');
+    }
   });
 }
 
