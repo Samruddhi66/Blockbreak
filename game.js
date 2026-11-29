@@ -6,7 +6,7 @@
    and in-app updates (no uninstall / reinstall needed).
    ============================================================ */
 
-const APP_VERSION = '1.0.0';
+const APP_VERSION = '1.0.1';
 const SAVE_KEY = 'blockbreak.save.v1';
 const ROWS = 8, COLS = 8, TOTAL_LEVELS = 10000;
 const CELLS = ROWS * COLS;
@@ -509,10 +509,13 @@ function findLines(grid) {
   return { rows, cols, indices };
 }
 
-function showCombo(cleared) {
+function showCombo(rowsCleared, colsCleared, gained) {
   const el = $('combo-pop');
-  const text = cleared >= 3 ? `HUGE! ×${cleared}` : cleared === 2 ? 'DOUBLE! ×2' : 'CLEAR!';
-  el.textContent = text;
+  let text;
+  if (rowsCleared && colsCleared) text = 'CROSS CLEAR!';
+  else if (colsCleared) text = colsCleared > 1 ? `${colsCleared} COLUMNS!` : 'COLUMN CLEAR!';
+  else text = rowsCleared > 1 ? `${rowsCleared} ROWS!` : 'ROW CLEAR!';
+  el.textContent = `${text} +${fmt(gained)}`;
   el.classList.remove('show');
   void el.offsetWidth;
   el.classList.add('show');
@@ -562,7 +565,11 @@ function tryPlace(r, c) {
     gained += 100 * cleared + 60 * cleared * (cleared - 1);
     run.coins += 2 * cleared;
     run.lines = (run.lines || 0) + cleared;
-    showCombo(cleared);
+    showCombo(rows.length, cols.length, gained);
+    const bits = [];
+    if (rows.length) bits.push(rows.length === 1 ? 'a row' : rows.length + ' rows');
+    if (cols.length) bits.push(cols.length === 1 ? 'a column' : cols.length + ' columns');
+    setHintLine('Cleared ' + bits.join(' + ') + ' — +' + fmt(gained) + ' points');
   }
 
   run.score += gained;
