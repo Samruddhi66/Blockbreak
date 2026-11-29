@@ -1,4 +1,4 @@
 {
-  "version": "1.0.2",
-  "notes": "Drag and drop: pick a block up from the tray and drag it straight onto the board — the ghost shows exactly where it will land."
+  "version": "1.0.3",
+  "notes": "Sound effects: pickup and drop, a bright ding for a single line, a bigger flourish for combos and a fanfare when a level is cleared."
 }

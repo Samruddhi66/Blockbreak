@@ -4,6 +4,7 @@ A colourful block puzzle game — drag a piece from the tray onto the 8×8 board
 
 - **10,000 levels** with a rising target score, plus **endless mode**
 - Score per game, saved **high score**
+- **Sound effects**: separate sounds for picking up, dropping, clearing a line, combos and clearing a level
 - **Coins** after every game, spent in the **booster shop** (Bomb, Hammer, Shuffle, Undo, Hint)
 - **Auto-save**: close the app and your level continues exactly where you left it
 - **In-app updates**: a popup appears when a new version ships — tap *Update now* and the app updates itself, no reinstall
