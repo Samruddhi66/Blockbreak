@@ -6,7 +6,7 @@
    and in-app updates (no uninstall / reinstall needed).
    ============================================================ */
 
-const APP_VERSION = '1.0.3';
+const APP_VERSION = '1.0.4';
 const SAVE_KEY = 'blockbreak.save.v1';
 const ROWS = 8, COLS = 8, TOTAL_LEVELS = 10000;
 const CELLS = ROWS * COLS;
@@ -230,6 +230,13 @@ function sfxLevelPass() {
   beep(523, 0.46, 0.55, { type: 'sine', gain: 0.09 });
   beep(784, 0.46, 0.55, { type: 'sine', gain: 0.075 });
   beep(1047, 0.46, 0.6, { type: 'sine', gain: 0.065 });
+}
+
+/* a coin lands in the purse — or leaves it in the shop */
+function sfxCoin() {
+  beep(988, 0, 0.08, { type: 'square', gain: 0.06 });
+  beep(1319, 0.06, 0.2, { type: 'triangle', gain: 0.11 });
+  beep(1976, 0.12, 0.16, { type: 'sine', gain: 0.05 });
 }
 
 /* ------------------------------------------------------------
@@ -741,7 +748,6 @@ function placePiece(pieceIndex, r, c) {
   let gained = 0;
   piece.cells.forEach(([dr, dc]) => {
     run.grid[index(r + dr, c + dc)] = color;
-    gained += 10;
   });
   run.pieces[pieceIndex] = null;
   selected = -1;
@@ -758,6 +764,7 @@ function placePiece(pieceIndex, r, c) {
     run.lines = (run.lines || 0) + cleared;
     if (cleared > 1) sfxCombo();
     else sfxClear();
+    setTimeout(sfxCoin, 260);
     showCombo(rows.length, cols.length, gained);
     const bits = [];
     if (rows.length) bits.push(rows.length === 1 ? 'a row' : rows.length + ' rows');
@@ -917,6 +924,7 @@ function offerBuy(id) {
    ------------------------------------------------------------ */
 function completeLevel() {
   sfxLevelPass();
+  setTimeout(sfxCoin, 700);
   const level = run.level;
   const score = run.score;
   const runCoins = run.coins;
@@ -972,6 +980,7 @@ function endRun(won) {
   run = null;
   save();
   renderHome();
+  setTimeout(sfxCoin, 150);
 
   const title = mode === 'endless' ? 'Run over!' : 'Out of moves';
   showOverlay(`
@@ -1023,6 +1032,7 @@ function buyTool(id) {
   state.coins -= tool.cost;
   state.inv[id] = (state.inv[id] || 0) + 1;
   save();
+  sfxCoin();
   renderShop();
   renderHome();
   renderBoosters();
@@ -1061,6 +1071,17 @@ function renderLevels() {
 /* ------------------------------------------------------------
    Updates (in-app, no reinstall)
    ------------------------------------------------------------ */
+const REMOTE_VERSION_URL = 'https://raw.githubusercontent.com/Samruddhi66/Blockbreak/main/version.json';
+const RELEASE_BASE = 'https://github.com/Samruddhi66/Blockbreak/releases/download/';
+
+/* The APK build exposes a small Android bridge; the browser build does not. */
+function nativeBridge() {
+  const bridge = window.BlockbreakAndroid;
+  return bridge && typeof bridge.installApk === 'function' ? bridge : null;
+}
+
+let pendingApkUrl = '';
+
 function isNewer(remote, local) {
   const a = String(remote).split('.').map((n) => parseInt(n, 10) || 0);
   const b = String(local).split('.').map((n) => parseInt(n, 10) || 0);
@@ -1074,12 +1095,18 @@ function isNewer(remote, local) {
 }
 
 async function checkForUpdates(manual) {
+  // In the APK the bundled version.json is always "current", so ask GitHub instead.
+  const bridge = nativeBridge();
+  const url = bridge
+    ? REMOTE_VERSION_URL + '?t=' + Date.now()
+    : 'version.json?t=' + Date.now();
   try {
-    const res = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
+    const res = await fetch(url, { cache: 'no-store' });
     if (!res.ok) throw new Error('status ' + res.status);
     const data = await res.json();
     if (data && data.version && isNewer(data.version, APP_VERSION)) {
-      showUpdatePopup(data.version, data.notes || '');
+      const apk = data.apk || (RELEASE_BASE + 'v' + data.version + '/Blockbreak-v' + data.version + '.apk');
+      showUpdatePopup(data.version, data.notes || '', apk);
       return true;
     }
     if (manual) toast('You are on the latest version ✓');
@@ -1089,15 +1116,19 @@ async function checkForUpdates(manual) {
   return false;
 }
 
-function showUpdatePopup(version, notes) {
+function showUpdatePopup(version, notes, apk) {
+  pendingApkUrl = apk || '';
+  const bridge = nativeBridge();
   showOverlay(`
     <div class="overlay-emoji">🚀</div>
     <h2>Update available</h2>
-    <p>Blockbreak ${version} is ready.${notes ? '<br>' + notes : ''}<br>No reinstall needed — tap below and the app updates itself.</p>
+    <p>Blockbreak ${version} is ready.${notes ? '<br>' + notes : ''}<br>${bridge
+      ? 'The app downloads it for you, then Android installs it in place — no uninstall, and your coins and levels stay.'
+      : 'No reinstall needed — tap below and the app updates itself.'}</p>
     <div class="overlay-actions">
       <button class="btn btn-play" data-action="do-update">
         <span class="btn-main">Update now</span>
-        <span class="btn-sub">Takes a few seconds</span>
+        <span class="btn-sub">${bridge ? 'One tap, then Install' : 'Takes a few seconds'}</span>
       </button>
       <button class="btn btn-soft" data-action="close">Later</button>
     </div>
@@ -1111,6 +1142,19 @@ function hardReload() {
 }
 
 async function applyUpdate() {
+  const bridge = nativeBridge();
+  if (bridge && pendingApkUrl) {
+    showOverlay(`
+      <div class="overlay-emoji">⬇️</div>
+      <h2>Downloading update…</h2>
+      <p>The new version is downloading in the background. When Android opens the installer, tap <strong>Install</strong> — it replaces the old version in place, and your coins, levels and high score all stay.</p>
+      <div class="overlay-actions">
+        <button class="btn btn-soft" data-action="close">Close</button>
+      </div>
+    `);
+    try { bridge.installApk(pendingApkUrl); } catch (err) { toast('Could not start the download'); }
+    return;
+  }
   showOverlay(`
     <div class="overlay-emoji">⏳</div>
     <h2>Updating…</h2>
