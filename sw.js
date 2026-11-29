@@ -1,6 +1,6 @@
 /* Blockbreak service worker — installable app + in-app updates.
    Bump CACHE when shipping a new version so old files are dropped. */
-const CACHE = 'blockbreak-v1.0.0';
+const CACHE = 'blockbreak-v1.0.1';
 const SHELL = [
   './',
   './index.html',
