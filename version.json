@@ -1,4 +1,4 @@
 {
-  "version": "1.0.1",
-  "notes": "Clear feedback for rows and columns: the game now names every clear (ROW / COLUMN / CROSS) and shows the points earned."
+  "version": "1.0.2",
+  "notes": "Drag and drop: pick a block up from the tray and drag it straight onto the board — the ghost shows exactly where it will land."
 }

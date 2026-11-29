@@ -1,6 +1,6 @@
 # Blockbreak
 
-A colourful block puzzle game — tap a piece, drop it on the 8×8 board, clear full rows and columns.
+A colourful block puzzle game — drag a piece from the tray onto the 8×8 board, clear full rows and columns.
 
 - **10,000 levels** with a rising target score, plus **endless mode**
 - Score per game, saved **high score**
@@ -29,8 +29,8 @@ export ANDROID_SDK_ROOT=/path/to/android-sdk
 
 `android/build.sh` compiles the launcher (`android/java`), the resources (`android/res`), copies the
 web game into the APK assets, dexes, aligns and signs the package with
-`android/blockbreak.keystore.base64` (password is `blockbreak` — this is a hobby signing key, not a
-secret worth protecting).
+`android/blockbreak.keystore.base64` (passwords are `blockbreak` — this is a hobby signing key, not
+a secret worth protecting).
 
 Pushing changes that touch the game or the Android project runs
 `.github/workflows/android-release.yml`, which rebuilds the APK and attaches it to the GitHub release
@@ -52,7 +52,7 @@ Open the site in Chrome / Edge / Safari and choose **Add to Home screen** (or th
 ## Shipping an update
 
 1. Change the game files.
-2. Bump the version in `version.json` **and** `APP_VERSION` in `game.js`, and the `CACHE` name in `sw.js`.
+2. Bump the version in `version.json` **and** `APP_VERSION` in `game.js`, the `CACHE` name in `sw.js`, and `versionCode` in `android/AndroidManifest.xml`.
 3. Deploy.
 
 Players who still have the old version open see an "Update available" popup; tapping **Update now** reloads them straight into the new build.
