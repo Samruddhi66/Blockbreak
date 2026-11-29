@@ -1,0 +1,17 @@
+{
+  "name": "Blockbreak",
+  "short_name": "Blockbreak",
+  "description": "Colourful block puzzle with 10,000 levels, endless mode, coins and boosters.",
+  "id": "/blockbreak",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#120a24",
+  "theme_color": "#180f2e",
+  "categories": ["games", "puzzle"],
+  "icons": [
+    { "src": "assets/logo.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
+    { "src": "assets/logo.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "maskable" }
+  ]
+}
