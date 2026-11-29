@@ -1,4 +1,5 @@
 {
-  "version": "1.0.3",
-  "notes": "Sound effects: pickup and drop, a bright ding for a single line, a bigger flourish for combos and a fanfare when a level is cleared."
+  "version": "1.0.4",
+  "apk": "https://github.com/Samruddhi66/Blockbreak/releases/download/v1.0.4/Blockbreak-v1.0.4.apk",
+  "notes": "Coins now have their own sound, points only come from clearing rows and columns, and the app updates itself from inside the game."
 }
