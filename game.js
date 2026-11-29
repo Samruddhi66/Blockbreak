@@ -6,7 +6,7 @@
    and in-app updates (no uninstall / reinstall needed).
    ============================================================ */
 
-const APP_VERSION = '1.0.2';
+const APP_VERSION = '1.0.3';
 const SAVE_KEY = 'blockbreak.save.v1';
 const ROWS = 8, COLS = 8, TOTAL_LEVELS = 10000;
 const CELLS = ROWS * COLS;
@@ -164,6 +164,73 @@ const TOOLS = {
   hint: { name: 'Hint', icon: '💡', cost: 80, desc: 'Highlights a strong next move.' }
 };
 const TOOL_ORDER = ['bomb', 'hammer', 'shuffle', 'undo', 'hint'];
+
+/* ------------------------------------------------------------
+   Sound effects — synthesised with Web Audio, so no audio
+   files are needed and everything works offline.
+   ------------------------------------------------------------ */
+let audioCtx = null;
+
+function audio() {
+  if (!audioCtx) {
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx) return null;
+    try { audioCtx = new Ctx(); } catch (err) { return null; }
+  }
+  if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+  return audioCtx;
+}
+
+function beep(freq, delay, dur, opts) {
+  const ctx = audio();
+  if (!ctx) return;
+  const o = opts || {};
+  const t0 = ctx.currentTime + delay;
+  const osc = ctx.createOscillator();
+  const gain = ctx.createGain();
+  osc.type = o.type || 'sine';
+  osc.frequency.setValueAtTime(freq, t0);
+  if (o.to) osc.frequency.exponentialRampToValueAtTime(o.to, t0 + dur);
+  const peak = o.gain == null ? 0.14 : o.gain;
+  gain.gain.setValueAtTime(0.0001, t0);
+  gain.gain.exponentialRampToValueAtTime(peak, t0 + (o.attack || 0.012));
+  gain.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+  osc.connect(gain);
+  gain.connect(ctx.destination);
+  osc.start(t0);
+  osc.stop(t0 + dur + 0.03);
+}
+
+/* picking a block up out of the tray */
+function sfxPick() {
+  beep(780, 0, 0.09, { type: 'triangle', gain: 0.09, to: 1040 });
+}
+
+/* letting the block go */
+function sfxDrop() {
+  beep(210, 0, 0.13, { type: 'sine', gain: 0.17, to: 140 });
+  beep(540, 0.012, 0.07, { type: 'triangle', gain: 0.07 });
+}
+
+/* one row or one column cleared */
+function sfxClear() {
+  beep(880, 0, 0.1, { type: 'triangle', gain: 0.12 });
+  beep(1320, 0.075, 0.18, { type: 'triangle', gain: 0.1 });
+}
+
+/* two or more lines in a single move — cross or multi clear */
+function sfxCombo() {
+  [660, 880, 1100, 1320, 1760].forEach((f, i) => beep(f, i * 0.055, 0.22, { type: 'triangle', gain: 0.07 }));
+  beep(330, 0, 0.32, { type: 'sine', gain: 0.1, to: 700 });
+}
+
+/* level finished */
+function sfxLevelPass() {
+  [523, 659, 784, 1047].forEach((f, i) => beep(f, i * 0.11, 0.3, { type: 'triangle', gain: 0.11 }));
+  beep(523, 0.46, 0.55, { type: 'sine', gain: 0.09 });
+  beep(784, 0.46, 0.55, { type: 'sine', gain: 0.075 });
+  beep(1047, 0.46, 0.6, { type: 'sine', gain: 0.065 });
+}
 
 /* ------------------------------------------------------------
    State
@@ -495,6 +562,7 @@ function beginDrag(pieceIndex, event) {
   drag = {
     pointerId: event.pointerId,
     index: pieceIndex,
+    started: false,
     piece,
     grabR,
     grabC,
@@ -550,6 +618,7 @@ function moveDragGhost(x, y) {
 function onDragMove(event) {
   if (!drag || event.pointerId !== drag.pointerId) return;
   event.preventDefault();
+  if (!drag.started) { drag.started = true; sfxPick(); }
 
   const under = document.elementFromPoint(event.clientX, event.clientY);
   const cell = under && under.closest ? under.closest('.cell') : null;
@@ -667,6 +736,7 @@ function placePiece(pieceIndex, r, c) {
   }
 
   pushHistory();
+  sfxDrop();
   const color = piece.color;
   let gained = 0;
   piece.cells.forEach(([dr, dc]) => {
@@ -686,6 +756,8 @@ function placePiece(pieceIndex, r, c) {
     gained += 100 * cleared + 60 * cleared * (cleared - 1);
     run.coins += 2 * cleared;
     run.lines = (run.lines || 0) + cleared;
+    if (cleared > 1) sfxCombo();
+    else sfxClear();
     showCombo(rows.length, cols.length, gained);
     const bits = [];
     if (rows.length) bits.push(rows.length === 1 ? 'a row' : rows.length + ' rows');
@@ -844,6 +916,7 @@ function offerBuy(id) {
    End of a game
    ------------------------------------------------------------ */
 function completeLevel() {
+  sfxLevelPass();
   const level = run.level;
   const score = run.score;
   const runCoins = run.coins;
